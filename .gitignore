@@ -1,0 +1,20 @@
+# Local tooling and deployment bindings
+.clasp.json
+.clasprc.json
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+*.log
+# Never publish personal workout exports, snapshots or credentials
+**/*recovery*.json
+**/*backup*.json
+**/*credentials*.json
+**/*service-account*.json
+**/private/
+**/exports/
+**/backups/
+*.xlsx
+*.csv
+*.zip
