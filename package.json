@@ -1,0 +1,8 @@
+{
+  "name": "the-hybrid-project",
+  "version": "1.0.0-rc.1",
+  "private": true,
+  "description": "Single-user adaptive training journal built on Google Apps Script and Sheets",
+  "scripts": {"test": "node --test tests/*.test.cjs"},
+  "engines": {"node": ">=20"}
+}

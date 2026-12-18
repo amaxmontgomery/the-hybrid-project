@@ -1,0 +1,9 @@
+# Security and privacy
+
+This application is designed for one trusted owner. Keep the Apps Script web app restricted to **Only myself** and execute as the owner. Do not open the deployment to public visitors: owner-executed Apps Script operations can act with the owner's permissions. Public source does not imply public runtime access.
+
+Use the included synthetic workbook generator for demos. Keep real spreadsheet IDs, Apps Script deployment URLs, OAuth credentials, workout/recovery exports, notes about health, photos, browser localStorage snapshots and backups out of the repository, issues, screenshots and CI logs. Configure the spreadsheet ID only in Script properties. A spreadsheet ID is not an authentication secret, but publishing it unnecessarily exposes a private resource identifier. Never rely on obscurity instead of Drive sharing restrictions.
+
+The public edition has no hardcoded live spreadsheet ID, private portrait, user-specific restoration functions or personal training records. It uses an owner-only manifest. The migration creates a Drive backup and changes the configured workbook only after explicit opt-in. Review permissions before authorization. The optional scheduled backup functions create private Drive copies and rotate those generated backup IDs; they are not automatically enabled by the sample installation.
+
+Browser local storage is not encrypted by the application. Users on shared devices should avoid storing sensitive records there and clear site data only after confirming drafts are saved or exported. Do not enter sensitive injury details unnecessarily. Report a security problem privately to the repository owner via an available private contact channel; do not post credentials or data publicly. This is not a completed penetration test or security audit.
