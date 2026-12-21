@@ -1,4 +1,4 @@
-/** H/S. The Hybrid Project — public release candidate based on application V7.4.2. */
+/** H/S. The Hybrid Project — public release candidate based on application V7.5.0. */
 const ID = PropertiesService.getScriptProperties().getProperty('HYBRID_SPREADSHEET_ID') || '';
 const DAYS = ['Monday','Tuesday','Wednesday','Friday','Saturday'];
 const END = ['Complete','Modified','Skipped'];
@@ -18,7 +18,7 @@ function doGet(){
     .addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');
   return output;
 }
-const VERSION='3.0', APP_RELEASE='7.4.2';
+const VERSION='3.0', APP_RELEASE='7.5.4';
 const DATA='HYROX V3 Session Data', REQS='HYROX V3 Requests';
 function ping(){return 'HYROX '+VERSION;}
 
@@ -564,9 +564,9 @@ function hyroxAnalytics(){
 function hyroxV3(version,op,p={}){
   const start=Date.now();if(version!==VERSION)throw Error('Frontend/backend version mismatch. Redeploy both V3.0 files.');if(typeof Sheets==='undefined')throw Error('Enable Google Sheets API in Services.');
   let result;
-  h742ReadOnly_=['boot','next','read','v742poll','analytics','v74stats','v74diagnostics','v74today','v74audit'].includes(op);
+  h742ReadOnly_=['boot','next','read','v742poll','analytics','v74stats','v74diagnostics','v74today','v74audit','v752weighin'].includes(op);
   if(op==='boot'||op==='next'){
-    result=hxSeasonBoot_(p);if(result.model&&h74Ready_()){result.model.v74=h74Data_(result.model.id);result.model.v74.replacementHistory=h74ReplacementHistory_(result.model.week);}
+    result=hxSeasonBoot_(p);result.weighin=v752SafeSnapshot_(result.season);if(result.model&&h74Ready_()){result.model.v74=h74Data_(result.model.id);result.model.v74.replacementHistory=h74ReplacementHistory_(result.model.week);}
   }else if(op==='read'||op==='v742poll'){
     hxFreshHistory_=true;const s=hxSheet_(p.id),signature=h742Probe_(s);
     if(op==='v742poll'&&typeof p.signature==='string'&&p.signature===signature){result={unchanged:true,signature};}
@@ -577,6 +577,9 @@ function hyroxV3(version,op,p={}){
   else if(op==='editLog')result=hxEditLog_(p);
   else if(op==='createSeason'){result=hxCreateSeason_(p);if(h74Ready_())setupV74();}
   else if(op==='v74write')result=h74Write_(p);
+  else if(op==='v75sync')result=h75Sync_(p);
+  else if(op==='v752weighin')result=v752SafeSnapshot_(Number(p.season));
+  else if(op==='v752weightlog')result=v752Log_(p);
   else if(op==='v74stats')result=h74Stats_(Number(p.season));
   else if(op==='v74diagnostics')result=h74Diagnostics_(p.id);
   else if(op==='v74repair')result=h74Repair_(p.id);
@@ -775,25 +778,56 @@ function h74Restricted_(name,restrictions){return restrictions.some(x=>x.v[2]===
 function h74Data_(id){if(!h74Ready_())return {ready:false};const s=hxSheet_(id),w=hxWeek_(s.getName()),season=hxSeasonOfWeek_(w);return {ready:true,swaps:h74Rows_('Exercise Swaps').filter(x=>Number(x.v[1])===Number(id)),carry:h74Rows_('Carryover Exercises').filter(x=>Number(x.v[1])===Number(id)),mods:h74Rows_('Session Modifications').filter(x=>Number(x.v[1])===Number(id)),library:h74Rows_('Exercise Library'),alternatives:h74Rows_('Exercise Alternatives'),preferences:h74Rows_('Swap Preferences'),restrictions:h74Rows_('Movement Restrictions'),goal:h74Rows_('Season Goals').find(x=>Number(x.v[0])===season)||null,today:Utilities.formatDate(new Date(),'America/Chicago','yyyy-MM-dd')};}
 function h74Same_(a,b){return JSON.stringify(a)===JSON.stringify(b);}
 function h74Deadline_(start,week){if(!hxValidLogDate_(String(start||'')))return '';const d=new Date(start+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+((week-1)%16)*7+6);return d.toISOString().slice(0,10);}
+let h75Validation_=null;
+function h75Model_(id){if(!h75Validation_)return hxModel_(hxSheet_(id),[]);const key=Number(id);if(!h75Validation_.models.has(key))h75Validation_.models.set(key,hxModel_(hxSheet_(id),[]));return h75Validation_.models.get(key);}
+function h75Rows_(name){if(!h75Validation_)return h74Rows_(name);if(!h75Validation_.tables.has(name))h75Validation_.tables.set(name,h74Rows_(name));return h75Validation_.tables.get(name);}
 function h74Validate_(name,v,old){if(v.length!==H74[name].length||v.some(x=>!['number','string','boolean'].includes(typeof x)||typeof x==='string'&&x.length>4000||typeof x==='number'&&!Number.isFinite(x)))throw Error('Invalid V7.4 record.');
  if(['Exercise Swaps','Carryover Exercises'].includes(name)){
-  const m=hxModel_(hxSheet_(v[1]),[]),i=Number(v[4])-1,a=m.meta[i];if(!a||!['set','run','station'].includes(a.role)||a.day!==v[3]||v[5]!==hxIdentity_(m,i)||m.d[i][0]!==v[6]||Number(v[2])!==hxWeek_(m.name))throw Error('Source row changed. Run the integrity check; do not reuse this record.');
+  const m=h75Model_(v[1]),i=Number(v[4])-1,a=m.meta[i];if(!a||!['set','run','station'].includes(a.role)||a.day!==v[3]||v[5]!==hxIdentity_(m,i)||m.d[i][0]!==v[6]||Number(v[2])!==hxWeek_(m.name))throw Error('Source row changed. Run the integrity check; do not reuse this record.');
   if(old&&!h74Same_(v.slice(0,7),old.slice(0,7)))throw Error('Source identity is immutable.');
   if(!old&&name==='Exercise Swaps')throw Error('Run setupV74 to register new programme rows.');
   if(!old&&name==='Carryover Exercises'&&!String(v[0]).startsWith('extra:'))throw Error('Run setupV74 to register new programme rows.');
   if(v[8]&&(!v[7]||!H74_DAYS.includes(v[7])||!['Strength','Conditioning'].includes(v[9])||!String(v[10]).trim()))throw Error('Choose movement, destination, mode and target.');
-  if(v[8]&&h74Restricted_(v[8],h74Rows_('Movement Restrictions'))&&(!old||old[8]!==v[8]))throw Error('Active movement restriction.');
+  if(v[8]&&h74Restricted_(v[8],h75Rows_('Movement Restrictions'))&&(!old||old[8]!==v[8]))throw Error('Active movement restriction.');
   if(v[8]&&name==='Exercise Swaps'&&v[7]!==v[3])throw Error('Swap must stay in the original session.');
   if(v[8]&&name==='Exercise Swaps'&&h74OriginalDone_(m.d[i],a.role)&&(v[13]===true||!old||!old[8]||old[8]!==v[8]))throw Error('Original set already has results. Clear/correct them explicitly before swapping.');
-  if(v[8]&&name==='Carryover Exercises'){if(H74_DAYS.indexOf(v[7])<=H74_DAYS.indexOf(v[3]))throw Error('Choose a later session in the same week.');const goal=h74Rows_('Season Goals').find(x=>Number(x.v[0])===hxSeasonOfWeek_(v[2])),deadline=h74Deadline_(goal?.v[3],v[2]);if(!deadline)throw Error('Set the season start Monday in Season Goals first.');const today=Utilities.formatDate(new Date(),'America/Chicago','yyyy-MM-dd');if(today>deadline&&(!old||!old[8]||old[7]!==v[7]))throw Error('Carryover expired at Sunday. Historical corrections remain possible.');if(!old||!old[8]){const ss=hxSessions_(m.s,m.d).find(x=>x.day===v[3]);if(!ss||!END.includes(ss.status))throw Error('Finish or mark the source session modified first.');}if(h74Restricted_(v[8],h74Rows_('Movement Restrictions'))&&(!old||!old[8]))throw Error('Active movement restriction: review and clear it before adding carryover.');}
+  if(v[8]&&name==='Carryover Exercises'){if(H74_DAYS.indexOf(v[7])<=H74_DAYS.indexOf(v[3]))throw Error('Choose a later session in the same week.');const goal=h75Rows_('Season Goals').find(x=>Number(x.v[0])===hxSeasonOfWeek_(v[2])),deadline=h74Deadline_(goal?.v[3],v[2]);if(!deadline)throw Error('Set the season start Monday in Season Goals first.');const today=Utilities.formatDate(new Date(),'America/Chicago','yyyy-MM-dd');if(today>deadline&&(!old||!old[8]||old[7]!==v[7]))throw Error('Carryover expired at Sunday. Historical corrections remain possible.');if(!old||!old[8]){const ss=hxSessions_(m.s,m.d).find(x=>x.day===v[3]);if(!ss||!END.includes(ss.status))throw Error('Finish or mark the source session modified first.');}if(h74Restricted_(v[8],h75Rows_('Movement Restrictions'))&&(!old||!old[8]))throw Error('Active movement restriction: review and clear it before adding carryover.');}
   if(v[13]===true&&!h74ResultDone_(v))throw Error('Completed results need valid actual values.');
   if(v[13]===true&&!v[15])v[15]=new Date().toISOString();if(!v[8]&&(v[11]!==''||v[12]!==''||v[13]===true))throw Error('Clear actuals and completion explicitly before removing an adjustment.');
- }else if(name==='Session Modifications'){const m=hxModel_(hxSheet_(v[1]),[]);if(!DAYS.includes(v[3])||Number(v[2])!==hxWeek_(m.name)||v[5]&&String(v[5]).split(',').map(x=>x.trim()).some(x=>!H74_REASONS.includes(x))||!['Normal','Protected','Rebaseline'].includes(v[7]))throw Error('Invalid modification.');if(old&&!h74Same_(v.slice(0,5),old.slice(0,5)))throw Error('Modification identity is immutable.');}
+ }else if(name==='Session Modifications'){const m=h75Model_(v[1]);if(!DAYS.includes(v[3])||Number(v[2])!==hxWeek_(m.name)||v[5]&&String(v[5]).split(',').map(x=>x.trim()).some(x=>!H74_REASONS.includes(x))||!['Normal','Protected','Rebaseline'].includes(v[7]))throw Error('Invalid modification.');if(old&&!h74Same_(v.slice(0,5),old.slice(0,5)))throw Error('Modification identity is immutable.');}
  else if(name==='Season Goals'){if(!Number.isInteger(Number(v[0]))||!(Number(v[1])>=Number(v[2])&&Number(v[2])>=0&&Number(v[1])<=100)||v[3]&&(!hxValidLogDate_(String(v[3]))||new Date(v[3]+'T12:00:00Z').getUTCDay()!==1))throw Error('Enter valid season goals and Monday start date.');}
  else if(name==='Movement Restrictions'){if(!String(v[1]).trim()||typeof v[2]!=='boolean')throw Error('Enter a movement and restriction state.');}
  else if(name==='Swap Preferences'){if(!String(v[1]).trim()||typeof v[2]!=='string')throw Error('Invalid swap preference.');}
  else throw Error('Table is edited in Google Sheets.');return v;}
-function h74Write_(p){if(!p||!Array.isArray(p.edits)||!p.edits.length||p.edits.length>100)throw Error('Invalid adjustment request.');const l=LockService.getScriptLock();l.waitLock(15000);try{const req=[],audit=h74Table_('Change History'),tables=new Map(),seen=new Set();for(const e of p.edits){const n=e.table;if(!['Exercise Swaps','Carryover Exercises','Session Modifications','Movement Restrictions','Season Goals','Swap Preferences'].includes(n))throw Error('Unsupported adjustment table.');if(!tables.has(n))tables.set(n,h74Rows_(n));const k=String(e.value?.[0]),key=n+'|'+k;if(!k||seen.has(key))throw Error('Duplicate adjustment.');seen.add(key);const matches=tables.get(n).filter(x=>String(x.v[0])===k);if(matches.length>1)throw Error('Duplicate record in '+n);const old=matches[0],v=e.value.slice();if(old&&h74Same_(old.v,v))continue;if(!h74Same_(old?.v||null,e.base??null))throw Error('Changed in Google Sheets. Reload and review '+n+' before saving.');h74Validate_(n,v,old?.v);const s=h74Table_(n);req.push(old?hxUpdate_(s.getSheetId(),old.row,1,[v]):hxAppend_(s.getSheetId(),v));req.push(hxAppend_(audit.getSheetId(),[new Date().toISOString(),'Web app',n,k,JSON.stringify(old?.v||null),JSON.stringify(v)]));}if(req.length)Sheets.Spreadsheets.batchUpdate({requests:req},ID);return {ok:true};}finally{l.releaseLock();}}
+function h74Write_(p){
+ if(!p||!Array.isArray(p.edits)||!p.edits.length||p.edits.length>100)throw Error('Invalid adjustment request.');
+ const l=LockService.getScriptLock();l.waitLock(15000);
+ try{
+  h75Validation_={models:new Map(),tables:new Map()};const req=[],audit=h74Table_('Change History'),seen=new Set(),ack=[],appendAt=new Map();
+  for(const e of p.edits){const n=e.table;if(!['Exercise Swaps','Carryover Exercises','Session Modifications','Movement Restrictions','Season Goals','Swap Preferences'].includes(n))throw Error('Unsupported adjustment table.');
+   if(!Array.isArray(e.value)||e.value[0]===undefined||e.value[0]==='')throw Error('Invalid adjustment record.');
+   const k=String(e.value[0]),key=n+'|'+k;if(seen.has(key))throw Error('Duplicate adjustment.');seen.add(key);
+   const matches=h75Rows_(n).filter(x=>String(x.v[0])===k);if(matches.length>1)throw Error('Duplicate record in '+n);const old=matches[0],v=e.value.slice();
+   if(old&&h74Same_(old.v,v)){ack.push({table:n,key:k,row:old.row,v:old.v});continue;}
+   if(!h74Same_(old?.v||null,e.base??null)){if(p.v75===true)return {ok:false,conflict:{table:n,key:k,current:old?.v??null,row:old?.row??null}};throw Error('Changed in Google Sheets. Reload and review '+n+' before saving.');}
+   h74Validate_(n,v,old?.v);const s=h74Table_(n);let row=old?.row;
+   if(!row){row=(appendAt.get(n)||s.getLastRow())+1;appendAt.set(n,row);}
+   req.push(old?hxUpdate_(s.getSheetId(),old.row,1,[v]):hxAppend_(s.getSheetId(),v));req.push(hxAppend_(audit.getSheetId(),[new Date().toISOString(),'Web app',n,k,JSON.stringify(old?.v||null),JSON.stringify(v)]));ack.push({table:n,key:k,row,v});
+  }
+  if(req.length)Sheets.Spreadsheets.batchUpdate({requests:req},ID);return {ok:true,edits:ack,savedAt:new Date().toISOString()};
+ }finally{h75Validation_=null;l.releaseLock();}
+}
+// A single transport for the two existing validated save paths. Each path has its
+// own commit boundary; never describe a partially acknowledged batch as atomic.
+function h75Sync_(p){
+ if(!p||(!p.workout&&(!Array.isArray(p.edits)||!p.edits.length)))throw Error('Empty synchronization batch.');
+ if(p.edits!==undefined&&(!Array.isArray(p.edits)||p.edits.length>100))throw Error('Invalid synchronization adjustments.');
+ const out={workout:null,adjustments:null};
+ if(p.workout){try{out.workout=hxSave_(p.workout);}catch(e){out.workout={ok:false,error:String(e.message||e)};}if(!out.workout.ok)return out;}
+ if(p.edits?.length){try{out.adjustments=h74Write_({edits:p.edits,v75:true});}catch(e){out.adjustments={ok:false,error:String(e.message||e)};}}
+ return out;
+}
+
 // One canonical weekly status; the log is a synchronized projection, retaining dates/duration.
 function h74RepairLog_(id,day){const m=hxModel_(hxSheet_(id),[]),s=hxSessions_(m.s,m.d).find(x=>x.day===day);if(!s||s.status==='Rest')return;const log=hxStore_(LOG,LOG_HEAD),old=hxLogMap_().get(id+':'+day);if(old&&old.status!==s.status){Sheets.Spreadsheets.batchUpdate({requests:[hxUpdate_(log.getSheetId(),old.row,5,[[s.status]])]},ID);log_=null;}else if(!old&&END.includes(s.status)){Sheets.Spreadsheets.batchUpdate({requests:[hxAppend_(log.getSheetId(),[id+':'+day,s.week,day,s.title,s.status,'','','',false])]},ID);log_=null;}}
 function hyroxV74OnEdit(e){if(!e?.range||e.source.getId()!==ID||!h74Ready_())return;const lock=LockService.getScriptLock();lock.waitLock(15000);try{const r=e.range,s=r.getSheet(),name=s.getName();if(name==='Change History'||name==='Substitution Results')return;if(hxKind_(name)==='training'||name===LOG||H74[name]){const after=r.getNumRows()*r.getNumColumns()<=200?r.getValues():[['Large paste; inspect sheet history']];h74AppendRows_('Change History',[[new Date().toISOString(),'Google Sheets',name,r.getA1Notation(),e.oldValue===undefined?'Unknown / bulk edit':JSON.stringify(e.oldValue),JSON.stringify(after)]]);}
@@ -849,4 +883,45 @@ function h742Probe_(s){
  const fingerprints=[];
  for(let i=0;i<ranges.length;i+=40){const part=ranges.slice(i,i+40),got=Sheets.Spreadsheets.Values.batchGet(ID,{ranges:part.map(x=>x.a),valueRenderOption:'FORMATTED_VALUE'}).valueRanges||[];if(got.length!==part.length)throw Error('Incomplete synchronization check. Retry.');for(let j=0;j<part.length;j++){const r=part[j],v=got[j].values||[];fingerprints.push([r.a,hxHash_(v)]);if(r.weekRow)quick_.set(r.sheet.getSheetId(),v.map(row=>Array.from({length:6},(_,n)=>String(row[n]??''))));}}
  return hxHash_([ID,k,s.getSheetId(),Utilities.formatDate(new Date(),'America/Chicago','yyyy-MM-dd'),fingerprints]);
+}
+
+// Weekly weigh-in: calendar-aligned, single-cell saves using the existing validated receipt path.
+function v752Week_(start,today){
+ if(!hxValidLogDate_(start)||!hxValidLogDate_(today))return 0;
+ const first=new Date(start+'T12:00:00Z');if(first.getUTCDay()!==1)return 0;
+ const w=Math.floor((new Date(today+'T12:00:00Z')-first)/604800000)+1;return w>=1&&w<=16?w:0;
+}
+function v752WeightRows_(sheet){
+ const values=Sheets.Spreadsheets.Values.get(ID,"'"+sheet.getName().replace(/'/g,"''")+"'!A:D",{valueRenderOption:'UNFORMATTED_VALUE'}).values||[];
+ const rows=values.map(r=>Array.from({length:4},(_,i)=>String(r[i]??''))),schema=hxSchema_(rows,'bodyweight');
+ const result=rows.flatMap((r,i)=>{if(schema[i].role!=='weight')return [];const raw=values[i]?.[1],n=typeof raw==='number'?raw:typeof raw==='string'?hxNumber_(raw):null;return [{week:Number(r[0].slice(-2)),row:i+1,value:Number.isFinite(n)&&n>0?n:null,empty:raw===undefined||raw===null||raw===''}];});
+ if(result.length!==16||new Set(result.map(r=>r.week)).size!==16)throw Error('Unexpected Bodyweight layout. Check the sixteen weekly rows in Sheets.');
+ return result.sort((a,b)=>a.week-b.week);
+}
+function v752Snapshot_(season){
+ const sheets=hxTabs_().filter(s=>hxVisible_(s)&&hxKind_(s.getName())==='bodyweight').sort((a,b)=>hxSeason_(b.getName())-hxSeason_(a.getName())),latest=sheets.length?hxSeason_(sheets[0].getName()):0;
+ const today=Utilities.formatDate(new Date(),'America/Chicago','yyyy-MM-dd');
+ if(!latest||Number(season)!==latest)return {season:Number(season),today,active:false};
+ if(!h74Ready_())return {season:latest,today,active:false};
+ const start=String(h74Rows_('Season Goals').find(x=>Number(x.v[0])===latest)?.v[3]||'');
+ if(!hxValidLogDate_(start)||new Date(start+'T12:00:00Z').getUTCDay()!==1)return {season:latest,today,active:false,configuration:true};
+ const week=v752Week_(start,today),sheet=sheets[0],weights=v752WeightRows_(sheet);let previousSeason=null;
+ if(week&&!weights.some(r=>r.week<week&&r.value!==null)&&weights.find(r=>r.week===week)?.empty){for(const old of sheets.slice(1)){const prior=v752WeightRows_(old).filter(r=>r.value!==null).at(-1);if(prior){previousSeason=prior.value;break;}}}
+ return {season:latest,today,start,week,active:!!week,id:sheet.getSheetId(),weights,previousSeason};
+}
+function v752SafeSnapshot_(season){try{return v752Snapshot_(season);}catch(e){return {season:Number(season),error:String(e.message||e)};}}
+function v752Log_(p){
+ const weight=typeof p.weight==='number'?p.weight:null;
+ if(!Number.isFinite(weight)||weight<=0||typeof p.request!=='string'||!/^[a-zA-Z0-9_-]{10,100}$/.test(p.request))throw Error('Enter a valid positive bodyweight in lb.');
+ const current=v752Snapshot_(Number(p.season));
+ if(!current.active||p.start!==current.start||Number(p.week)!==current.week)return {ok:false,expired:true,snapshot:current};
+ const slot=current.weights.find(r=>r.week===current.week);
+ if(!slot?.empty)return {ok:slot?.value===weight,conflict:slot?.value!==weight,snapshot:current};
+ const m=hxModel_(hxSheet_(current.id),[{r:slot.row,c:2}]),i=slot.row-1;
+ if(m.k!=='bodyweight'||m.meta[i]?.role!=='weight'||Number(String(m.d[i][0]).slice(-2))!==current.week||!hxAllowed_(m,i,1))throw Error('Weekly weight cell changed or is protected. Review Bodyweight in Sheets.');
+ // An occupied value, including a concurrent direct edit, is never overwritten.
+ const save=hxSave_({id:current.id,day:'All',request:p.request,changes:[{r:slot.row,c:2,identity:hxIdentity_(m,i),base:'',value:weight}],extra:null,info:{},advance:false});
+ // Read the actual cell through the Sheets API after the receipt; a duplicate receipt alone is not confirmation.
+ const snapshot=v752Snapshot_(Number(p.season)),confirmed=snapshot.start===p.start&&snapshot.weights?.find(r=>r.week===Number(p.week))?.value===weight;
+ return {ok:!!confirmed,conflict:!confirmed&&(!save.ok||!snapshot.weights?.find(r=>r.week===Number(p.week))?.empty),snapshot,requestMismatch:!!save.requestMismatch};
 }

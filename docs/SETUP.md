@@ -27,7 +27,11 @@ Do not deploy with access set to Anyone, Anyone with a Google account, or the en
 
 `createDemoWorkbook` refuses to overwrite an existing configured workbook. To use a different compatible workbook, make a fresh Apps Script project and set its ID explicitly. The setup function assumes exactly 16 named training sheets and a Bodyweight sheet per season; arbitrary Sheets layouts are not supported. See [data model](DATA-MODEL.md). Do not sort or insert rows into existing workout prescriptions after logging without a migration plan.
 
-For an existing compatible installation, export pending drafts and save your code/deployment version before updating. Replace matching files, save, run migration only when needed, and use **Deploy > Manage deployments > Edit > New version**. Keep previous versions and backups. The public edition is for a separate sample project, not a drop-in update to an already-configured private project.
+For an existing compatible installation, export pending drafts and save your code/deployment version before updating. Replace matching files, save, run migration only when needed, and use **Deploy > Manage deployments > Edit > New version**. Keep previous versions and backups. The public edition is for a separate sample project, not a drop-in update to an already-configured private project. For an initialized V7.4 public/demo workbook, V7.5.2 uses the same schema: replace the matching Index.html and Code.gs together and redeploy; do not rerun setup solely for this upgrade. Export any pending recovery drafts first.
+
+## Weekly weigh-in and photography
+
+The weekly weigh-in uses the current season's Start Monday in Season Goals and the existing sixteen Bodyweight rows. It is optional and only disappears after a confirmed weight or an existing valid Sheet value. See [workout photography](PHOTOGRAPHY.md) for the twelve default online photos, optional custom photos, export/embedding, and licensing. No third-party photo binaries are supplied in the initial pack.
 
 ### Troubleshooting
 

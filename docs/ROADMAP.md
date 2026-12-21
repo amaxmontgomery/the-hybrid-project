@@ -2,8 +2,8 @@
 
 | Milestone | Scope | Exit criteria |
 |---|---|---|
-| Public release candidate | Sanitized V7.4.2, setup instructions, generated sample, offline tests | No known private identifiers or data in repository; CI passes |
-| Reliability validation | Live sample setup, saves, corrections, carryover, backup and restore | Manual acceptance checklist completed with evidence |
+| Public release candidate | Sanitized V7.5.1, unified synchronization, setup instructions, generated sample, 19 offline tests | No known private identifiers or data in repository; CI passes |
+| Reliability validation | Live sample setup, mixed/partial saves, corrections, carryover, backup and restore | Manual acceptance checklist completed with evidence |
 | Performance profiling | Measure cold/warm latency and API call counts | Publish reproducible measured benchmarks |
 | Training refinement | Independent Sunday timer/log, context-aware graphs, season review | End-to-end tests preserve original programme credit |
 | Modular refactor | Separate synchronization, training, analytics and client UI modules | Existing regression suite and live checks pass |

@@ -4,18 +4,21 @@
 
 The Hybrid Project began as a personal 16-week training tracker. I wanted to log strength workouts, easy runs and HYROX-style conditioning from my phone while retaining the flexibility to edit the underlying spreadsheet directly. Over time, the project evolved into a stateful web application with conflict-aware synchronization, adaptive targets, exercise substitutions, recovery tools and completion analytics.
 
-**Release status:** `v1.0.0-rc.1` — portfolio preview based on the private application V7.4.2. It is designed for a single user and is not a hosted, multi-user service. Live deployment of this sanitized edition is not yet verified.
+**Release status:** `v1.0.0-rc.6` — portfolio preview based on the private application V7.5.4. It is designed for a single user and is not a hosted, multi-user service. Live deployment of this sanitized edition is not yet verified.
 
 ## Features
 
 - A 16-week programme with strength, running and conditioning, plus season continuation.
-- Responsive, themeable mobile-first logging with previous-result suggestions, checkmarks, workout/rest timers and editable workout history.
+- Responsive, themeable mobile-first logging with previous-result suggestions, checkmark autofill for confirmed strength sets, workout/rest timers and editable workout history.
 - Bidirectional editing with Google Sheets, optimistic conflict checks, request receipts and locally retained drafts.
 - Exercise substitutions with independent performance history and conservative starting guidance.
-- Modification reasons, readiness notes, protected progression and optional movement restrictions.
-- Carryover exercises with an optional Sunday makeup session and one completion credit per original slot.
+- Modification reasons, automatic readiness check-ins, protected progression and optional movement restrictions.
+- Carryover exercises that move into the common Completed group, with an optional Sunday makeup session and one completion credit per original slot.
 - Fixed 100% ideal completion; configurable realistic and acceptable targets (90% and 80% by default).
-- Lightweight synchronization checks, scoped historical lookups, cached startup and request diagnostics.
+- Unified save coordination with a 2.5-second debounce and a 10-second target cap for valid continuous edits; mixed workout and adjustment requests, incremental acknowledgements and lightweight idle synchronization.
+- Scoped historical lookups, cached startup and request diagnostics.
+- Persistent calendar-aligned weekly weigh-in on Today, with local recovery and direct Sheet edit detection.
+- Default monochrome workout photography: twelve attributed Wikimedia references, two per workout category, with deterministic weekly rotation, panoramic crops, lazy loading, failure fallback, optional local base64 overrides and reduced-motion-aware opening zoom. [Photography and credits](docs/PHOTOGRAPHY.md).
 - Additive migrations, backup creation, integrity diagnostics, audit history and conditional undo.
 
 ## Interface preview
@@ -23,8 +26,8 @@ The Hybrid Project began as a personal 16-week training tracker. I wanted to log
 Screenshots from the actual public frontend with a mocked Apps Script bridge and synthetic results. Fonts may fall back when network access is unavailable. These are not live workout records.
 
 <p align="center">
-  <img src="docs/screenshots/today-sample.png" alt="Sample Today screen" width="300">
-  <img src="docs/screenshots/workout-sample.png" alt="Sample workout screen" width="300">
+  <img src="docs/screenshots/weekly-weighin.png" alt="Sample Today screen with weekly weigh-in" width="300">
+  <img src="docs/screenshots/carryover-completed.png" alt="V7.5.0: completed carryover exercise grouped with regular exercises" width="300">
 </p>
 
 ## Architecture
@@ -41,7 +44,7 @@ flowchart LR
     A --> D[Drive backup copies]
 ```
 
-The workbook remains the authoritative data store. The browser retains pending edits and preferences; it does not treat placeholders as actual results. A request ledger protects normal save retries, while source identities link adjustments to programme slots. Batched fingerprints allow unchanged polls to avoid rebuilding the full model. Apps Script locks serialize script writes, but they cannot lock human edits in Sheets.
+The workbook remains the authoritative data store. The browser retains pending edits and preferences; it does not silently count suggestions as results. For a strength set, explicitly pressing its checkmark can confirm and fill valid previous-value suggestions only in otherwise empty fields. A request ledger protects normal save retries, while source identities link adjustments to programme slots. A shared coordinator batches normal cells and supplementary records in one request when both are pending, acknowledges each commit independently and preserves edits made during a save. Batched fingerprints allow unchanged idle polls to avoid rebuilding the full model. Apps Script locks serialize script writes, but they cannot lock human edits in Sheets.
 
 ## Getting started
 
@@ -65,13 +68,13 @@ docs/                Setup, architecture, data model, testing and roadmap
 
 ## Run offline tests
 
-Install Node.js 20 or newer, then from the repository root run:
+Install Node.js 20 or newer (CI uses Node.js 24), then from the repository root run:
 
 ```sh
 npm test
 ```
 
-No npm dependencies, Google credentials or real workout data are required for these tests. They exercise parsing, schema compatibility, canonical request hashing, metadata merging, valid result checks, carryover accounting and polling logic. See [testing and limitations](docs/TESTING.md) for what still needs a live Apps Script integration test.
+No npm dependencies, Google credentials or real workout data are required for these tests. The 30 offline tests exercise parsing, schema compatibility, canonical request hashing, metadata merging, valid result checks, carryover accounting, polling, mixed and partial acknowledgements, retry safety, in-flight edit preservation and bounded debounce timing, prescribed conditioning hints, confirmed-save navigation, weekly weigh-in calendar and safe saves, and bounded photography pack validation/embedding, remote catalog attribution, rotation and local override precedence. See [testing and limitations](docs/TESTING.md) for what still needs a live Apps Script integration test.
 
 ## Engineering decisions
 
@@ -89,7 +92,12 @@ This is an AI-assisted personal engineering project. I defined the training work
 - [Testing and performance](docs/TESTING.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Security and privacy](SECURITY.md)
+- [Workout photography](docs/PHOTOGRAPHY.md)
 - [Change log](CHANGELOG.md)
+
+## Upgrade from v1.0.0-rc.1
+
+Replace the matched `src/Index.html` and `src/Code.gs` files together, retain the existing manifest and demo generator, and deploy a new Apps Script version. V7.5.4 adds no worksheet or migration requirement for a previously initialized V7.4 workbook. Export pending drafts first. Existing browser draft keys remain compatible. The public source must not be substituted for a private installation with different configuration.
 
 ## License
 
